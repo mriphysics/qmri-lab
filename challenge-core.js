@@ -201,14 +201,16 @@
     const a1=analyseProtocol(t1,'t1',phantom),a2=analyseProtocol(t2,'t2',phantom);
     if(!a1.qualifies||!a2.qualifies)throw new Error('Both protocols must qualify before a submission code can be generated.');
     const payload={v:VERSION,p:{t1:compactPlan(t1),t2:compactPlan(t2)},r:{q:true,t:[a1.seconds,a2.seconds],w:[+a1.worst.toFixed(6),+a2.worst.toFixed(6)]}};
-    const encoded=encodeBase64Url(JSON.stringify(payload)),tag=await digestTag(encoded);
-    return{code:`${VERSION}.${encoded}.${tag}`,payload,analyses:{t1:a1,t2:a2}};
+    const totalSeconds=a1.seconds+a2.seconds,minutesText=(totalSeconds/60).toFixed(3),sortableMinutes=minutesText.padStart(8,'0');
+    const prefix=`${VERSION}-${sortableMinutes.replace('.', 'm')}`,encoded=encodeBase64Url(JSON.stringify(payload)),tag=await digestTag(`${prefix}.${encoded}`);
+    return{code:`${prefix}.${encoded}.${tag}`,payload,analyses:{t1:a1,t2:a2},totalSeconds,minutesText};
   }
 
   async function verifySubmissionCode(code){
     const parts=String(code||'').trim().split('.');
-    if(parts.length!==3||parts[0]!==VERSION)throw new Error('This is not a supported qMRI submission code.');
-    const expected=await digestTag(parts[1]);
+    const prefixMatch=parts[0]?.match(/^QMR1-(\d+)m(\d{3})$/);
+    if(parts.length!==3||!prefixMatch)throw new Error('This is not a supported qMRI submission code.');
+    const submittedMinutes=+`${prefixMatch[1]}.${prefixMatch[2]}`,expected=await digestTag(`${parts[0]}.${parts[1]}`);
     if(expected!==parts[2].toLowerCase())throw new Error('The code checksum is invalid. It may be incomplete or altered.');
     let payload;
     try{payload=JSON.parse(decodeBase64Url(parts[1]));}catch{throw new Error('The submission data could not be decoded.');}
@@ -220,9 +222,10 @@
     }
     const analyses={t1:analyseProtocol(plans.t1,'t1',phantom),t2:analyseProtocol(plans.t2,'t2',phantom)};
     const claimedTimes=payload.r.t||[],claimedWorst=payload.r.w||[];
-    const resultMatches=payload.r.q===true&&Math.abs(claimedTimes[0]-analyses.t1.seconds)<.001&&Math.abs(claimedTimes[1]-analyses.t2.seconds)<.001&&Math.abs(claimedWorst[0]-analyses.t1.worst)<.01&&Math.abs(claimedWorst[1]-analyses.t2.worst)<.01;
+    const totalSeconds=analyses.t1.seconds+analyses.t2.seconds,decimalMinutes=+(totalSeconds/60).toFixed(3),scoreMatches=Math.abs(submittedMinutes-decimalMinutes)<.0005;
+    const resultMatches=payload.r.q===true&&scoreMatches&&Math.abs(claimedTimes[0]-analyses.t1.seconds)<.001&&Math.abs(claimedTimes[1]-analyses.t2.seconds)<.001&&Math.abs(claimedWorst[0]-analyses.t1.worst)<.01&&Math.abs(claimedWorst[1]-analyses.t2.worst)<.01;
     const qualifies=analyses.t1.qualifies&&analyses.t2.qualifies;
-    return{valid:resultMatches&&qualifies,checksumValid:true,resultMatches,qualifies,payload,plans,analyses,totalSeconds:analyses.t1.seconds+analyses.t2.seconds};
+    return{valid:resultMatches&&qualifies,checksumValid:true,resultMatches,scoreMatches,qualifies,payload,plans,analyses,totalSeconds,decimalMinutes,submittedMinutes};
   }
 
   window.QMRIChallenge={VERSION,W,H,PHASE_LINES,PRECISION_LIMIT,NOISE_SD,scanSeconds,timingProblem,validateProtocol,buildSyntheticPhantom,sequenceSignal,simulateProtocol,fitJoint,analyseProtocol,canonicalPlan,createSubmissionCode,verifySubmissionCode};
