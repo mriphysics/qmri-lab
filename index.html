@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#e2231a">
   <meta name="description" content="Interactive quantitative MRI lab for T1 and T2 mapping and acquisition design.">
   <title>Quantitative MRI Lab</title>
-  <link rel="stylesheet" href="styles.css?v=20261107-3">
-  <link rel="stylesheet" href="simulator.css?v=20261107-3">
-  <link rel="stylesheet" href="kings.css?v=20261107-3">
+  <link rel="stylesheet" href="styles.css?v=20261120-1">
+  <link rel="stylesheet" href="simulator.css?v=20261120-1">
+  <link rel="stylesheet" href="kings.css?v=20261120-1">
 </head>
 <body class="locked">
   <section class="access-gate" id="accessGate" aria-labelledby="accessTitle">
@@ -65,16 +65,16 @@
       </section>
       <section class="step" id="maps" data-step-panel="maps">
         <div class="section-heading"><div><p class="eyebrow">Part 3</p><h1>Generate maps</h1></div><p>A map is not calculated from the image as a whole. The signal curve is fitted independently at every included voxel, and each fitted value becomes one coloured map pixel.</p></div>
-        <div class="map-toolbar"><div class="segmented" role="group" aria-label="Map parameter"><button class="active" data-map-mode="t1">T1 map</button><button data-map-mode="t2">T2 map</button></div><label for="maskThreshold">Mask threshold <input id="maskThreshold" type="range" min="5" max="55" value="20"><output id="maskOutput">20%</output></label><button class="primary" id="calculateMap">Calculate map</button></div>
+        <div class="map-toolbar"><div class="segmented" role="group" aria-label="Map parameter"><button class="active" data-map-mode="t1">T1 map</button><button data-map-mode="t2">T2 map</button></div><div class="map-source-control"><label for="mapImageCount">Source images <output id="mapImageOutput">6 of 26</output></label><input id="mapImageCount" type="range" min="2" max="26" value="6"><small id="mapImageSelection">Six inversion times selected evenly across the measured range.</small></div><button class="primary" id="calculateMap">Calculate map</button></div>
         <div class="map-process" aria-label="Voxel-wise map calculation">
-          <article><span class="process-number">01</span><div><span class="kicker">Measurements</span><h2>Weighted image series</h2></div><div class="image-stack" aria-hidden="true"><i></i><i></i><i></i></div><p>Take the signal from the same voxel in every image.</p></article>
+          <article><span class="process-number">01</span><div><span class="kicker">Measurements</span><h2 id="mapSourceTitle">6 weighted images</h2></div><div class="image-stack" aria-hidden="true"><i></i><i></i><i></i></div><p id="mapSourceDescription">Take the signal from the same voxel in each selected image.</p></article>
           <span class="process-arrow" aria-hidden="true">→</span>
           <article><span class="process-number">02</span><div><span class="kicker">Voxel fit</span><h2 id="mapFitTitle">Waiting to calculate</h2></div><canvas id="mapFitCanvas" width="420" height="190" aria-label="Signal measurements and fitted curve for the voxel currently being calculated"></canvas><p id="mapFitLabel">Press Calculate map to begin fitting voxels.</p></article>
           <span class="process-arrow" aria-hidden="true">→</span>
           <article class="value-process"><span class="process-number">03</span><div><span class="kicker">Store the estimate</span><h2>One fitted value becomes one map pixel</h2></div><strong id="mapVoxelValue">— ms</strong><p>Colour encodes the fitted relaxation time, not image brightness.</p></article>
         </div>
         <div class="map-progress" aria-live="polite"><span id="mapProgressText">Map not yet calculated</span><span class="map-progress-track"><span id="mapProgressBar"></span></span></div>
-        <div class="map-grid"><article class="map-card"><canvas id="mapCanvas" width="640" height="640" aria-label="Quantitative relaxation map appearing as voxels are fitted"></canvas><div class="colour-key"><span>short</span><i></i><span>long</span></div></article><article class="interpret-card"><span class="kicker">Interpretation</span><h2 id="mapTitle">T1 map awaiting calculation</h2><p id="mapDescription">Choose the parameter and mask, then calculate the voxel-wise map.</p><table><thead><tr><th>Sample</th><th id="meanHead">Mean T1</th><th>Spatial SD</th><th>CV</th></tr></thead><tbody id="mapTable"></tbody></table><p class="microcopy">The sample numbers run from left to right in the MR image. Spatial variation includes image noise and model mismatch; it is not a confidence interval on the mean.</p><article class="callout"><strong>Ask before accepting a map</strong><p>Does the curve fit? Is the mask sensible? Are the measurements placed where they constrain the parameter?</p></article></article></div>
+        <div class="map-grid"><article class="map-card"><canvas id="mapCanvas" width="640" height="640" aria-label="Quantitative relaxation map appearing as voxels are fitted"></canvas><div class="colour-key"><span>short</span><i></i><span>long</span></div></article><article class="interpret-card"><span class="kicker">Interpretation</span><h2 id="mapTitle">T1 map awaiting calculation</h2><p id="mapDescription">Choose how many source images to fit, then calculate the voxel-wise map.</p><table><thead><tr><th>Sample</th><th id="meanHead">Mean T1</th><th>Spatial SD</th><th>CV</th></tr></thead><tbody id="mapTable"></tbody></table><p class="microcopy">The sample numbers run from left to right in the MR image. The mask is fixed so you can isolate the effect of using fewer or more source images. Spatial variation includes image noise and model mismatch; it is not a confidence interval on the mean.</p><article class="callout"><strong>Compare before accepting a map</strong><p>Try two images, then add more. Where does the map become less variable, and when do extra measurements stop making a large difference?</p></article></article></div>
         <div class="section-actions"><button class="secondary" data-next="t2">Back</button><button class="primary" data-next="challenge">Continue to the challenge</button></div>
       </section>
       <section class="step" id="challenge" data-step-panel="challenge">
@@ -83,8 +83,9 @@
         <div class="challenge-grid">
           <article class="control-card">
             <div class="field"><label>Parameter to measure</label><div class="segmented"><button class="active" data-challenge-mode="t1">T1</button><button data-challenge-mode="t2">T2</button></div></div>
-            <div class="plan-heading"><div><span class="kicker">Scanner protocol</span><h2>One row produces one weighted image</h2></div></div>
-            <div class="plan-scroll"><table class="protocol-table"><thead><tr><th>#</th><th>Sequence</th><th>TI (ms)</th><th>TR (ms)</th><th>TE (ms)</th><th></th></tr></thead><tbody id="planRows"></tbody></table></div>
+            <details class="challenge-tips" open><summary>Protocol design tips</summary><ul><li>More measurements usually improve precision, but every extra image increases scan time.</li><li>Repeating the same measurement is averaging: independent noise makes the combined estimate more precise, at the cost of repeating that scan.</li><li>For a single-parameter fit with two unknowns—the relaxation time and a scale factor—two independent measurements are the mathematical minimum. Their timings must still provide different information.</li><li>After your first attempt, use the estimated relaxation times and fitted curves to decide where recovery or decay is poorly sampled.</li></ul></details>
+            <div class="plan-heading"><div><span class="kicker">Scanner protocol</span><h2>One row produces one weighted image</h2></div><small>Drag rows to reorder the plotted signals</small></div>
+            <div class="plan-scroll"><table class="protocol-table"><thead><tr><th>Order</th><th>Sequence</th><th>TI (ms)</th><th>TR (ms)</th><th>TE (ms)</th><th></th></tr></thead><tbody id="planRows"></tbody></table></div>
             <p class="protocol-ranges"><strong>Allowed ranges:</strong> 5 ≤ TE ≤ 500 ms · TE ≤ TR ≤ 10,000 ms · 0 ≤ TI ≤ TR − TE</p>
             <button class="add-row" id="addMeasurement">+ Add measurement</button>
             <div class="scan-time-estimate"><span>Current estimated scan time</span><strong id="currentScanTime">Add measurements</strong><small>Each row is treated as a separate 64-line image: time ≈ 64 × TR.</small></div>
@@ -107,6 +108,6 @@
     </main>
   </div>
   <div id="status" class="status" role="status" aria-live="polite">Loading MRI datasets…</div>
-  <script src="gate.js?v=20261107-3"></script>
+  <script src="gate.js?v=20261120-1"></script>
 </body>
 </html>

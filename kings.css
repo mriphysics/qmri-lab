@@ -131,10 +131,16 @@ main { padding-top:42px; }
 #challenge .protocol-table select,
 #challenge .protocol-table input { width:100%; }
 #challenge .protocol-table select { min-width:150px; }
+.map-source-control { display:grid; grid-template-columns:1fr auto; gap:7px 12px; align-items:center; width:min(100%,560px); justify-self:center; }
+.map-source-control label { grid-column:1/-1; display:flex; justify-content:space-between; gap:20px; justify-self:stretch; margin:0; color:var(--navy); font-size:.85rem; font-weight:700; }
+.map-source-control output { color:var(--teal-dark); font-family:ui-monospace,"SFMono-Regular",Consolas,monospace; }
+.map-source-control input { grid-column:1/-1; width:100%; accent-color:var(--teal); }
+.map-source-control small { grid-column:1/-1; color:var(--muted); font-size:.75rem; line-height:1.4; }
 
 @media(max-width:760px) {
   .step-nav { padding:0 12px; }
   .step-nav button { flex:0 0 auto; min-width:auto; padding:11px 13px; }
   main { padding-top:30px; }
   #challenge .protocol-table { min-width:650px; }
+  .map-source-control { justify-self:stretch; width:100%; }
 }
