@@ -40,7 +40,10 @@
 
   function buildSyntheticPhantom(version=VERSION){
     const t1=new Float32Array(W*H),t2=new Float32Array(W*H),rho=new Float32Array(W*H);
-    const t1Values=[1300,800,800,400,2100],t2Values=[80,75,100,60,version==='QMR3' ? 850 : 1500],rhoValues=[1.2,.7,1,.9,1];
+    const revisedPhantom=version==='QMR3';
+    const t1Values=[1300,800,800,400,revisedPhantom ? 1800 : 2100];
+    const t2Values=[80,75,100,60,revisedPhantom ? 200 : 1500];
+    const rhoValues=[1.2,.7,1,.9,1];
     const groups=Array.from({length:5},()=>[]);
     for(let s=0;s<5;s++){
       const cx=.17+.66*s/4,cy=s%2===0?.7:.3;

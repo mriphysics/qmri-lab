@@ -18,7 +18,7 @@
     <section class="result" id="result" hidden></section>
     <p class="foot">This verifier contains no student identity information. QMR1 checks one noise realization. QMR2 and QMR3 pool estimates across eight. All versions require every sample CV to be below 10%.</p>
   </main>
-  <script src="../challenge-core.js?v=20261205-2"></script>
+  <script src="../challenge-core.js?v=20261205-3"></script>
   <script>
     const form=document.querySelector('#verifyForm'),button=document.querySelector('#verifyButton'),status=document.querySelector('#status'),result=document.querySelector('#result');
     const formatDuration=seconds=>{const rounded=Math.round(seconds);if(rounded<60)return`${rounded} s`;const minutes=Math.floor(rounded/60),secs=rounded%60;return secs?`${minutes} min ${String(secs).padStart(2,'0')} s`:`${minutes} min`};
