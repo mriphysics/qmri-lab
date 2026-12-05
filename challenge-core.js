@@ -1,7 +1,7 @@
 (()=>{
   'use strict';
 
-  const VERSION='QMR1';
+  const VERSION='QMR3', NOISE_RUNS=8;
   const W=64,H=64,PHASE_LINES=64,PRECISION_LIMIT=10,NOISE_SD=.02;
 
   const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
@@ -38,9 +38,9 @@
     return{ok:true,title:'',message:''};
   }
 
-  function buildSyntheticPhantom(){
+  function buildSyntheticPhantom(version=VERSION){
     const t1=new Float32Array(W*H),t2=new Float32Array(W*H),rho=new Float32Array(W*H);
-    const t1Values=[1300,800,800,400,2100],t2Values=[80,75,100,60,1500],rhoValues=[1.2,.7,1,.9,1];
+    const t1Values=[1300,800,800,400,2100],t2Values=[80,75,100,60,version==='QMR3' ? 850 : 1500],rhoValues=[1.2,.7,1,.9,1];
     const groups=Array.from({length:5},()=>[]);
     for(let s=0;s<5;s++){
       const cx=.17+.66*s/4,cy=s%2===0?.7:.3;
@@ -99,12 +99,15 @@
     return`${m.sequence}|${m.sequence==='ir'?+m.ti:0}|${+m.tr}|${+m.te}`;
   }
 
-  function simulateProtocol(plan,mode,phantom){
+  function simulateProtocol(plan,mode,phantom,run=0,version=VERSION){
     const occurrences=new Map();
-    return plan.map(m=>{
+    return plan.map((m,index)=>{
       const key=measurementKey(m),occurrence=occurrences.get(key)||0;
       occurrences.set(key,occurrence+1);
-      const randn=gaussianFactory(hashString(`${VERSION}|${mode}|${key}|${occurrence}`));
+      const seed=version==='QMR1'
+        ? `QMR1|${mode}|${key}|${occurrence}`
+        : `QMR2|${mode}|${run}|${index}`;
+      const randn=gaussianFactory(hashString(seed));
       const out=new Float32Array(W*H);
       for(let i=0;i<W*H;i++){
         const clean=phantom.t1[i]&&phantom.t2[i]?sequenceSignal(m,phantom.t1[i],phantom.t2[i],phantom.rho[i]):0;
@@ -114,13 +117,13 @@
     });
   }
 
-  function fitJoint(plan,ys){
+  function fitJoint(plan,ys,coarseDesign){
     let best={err:Infinity,t1:120,t2:10,rho:0,pred:[]};
-    const search=(a1,b1,n1,a2,b2,n2)=>{
+    const search=(a1,b1,n1,a2,b2,n2,design)=>{
       for(let i=0;i<n1;i++){
         const t1=a1+(b1-a1)*i/Math.max(1,n1-1);
         for(let j=0;j<n2;j++){
-          const t2=a2+(b2-a2)*j/Math.max(1,n2-1),f=plan.map(m=>sequenceSignal(m,t1,t2,1));
+          const t2=a2+(b2-a2)*j/Math.max(1,n2-1),f=design?.[i*n2+j] ?? plan.map(m=>sequenceSignal(m,t1,t2,1));
           let num=0,den=0;
           for(let k=0;k<f.length;k++){num+=ys[k]*f[k];den+=f[k]*f[k];}
           const rho=num/(den||1);
@@ -130,26 +133,39 @@
         }
       }
     };
-    search(120,3500,55,10,2500,75);
+    search(120,3500,55,10,2500,75,coarseDesign);
     search(clamp(best.t1-120,120,3500),clamp(best.t1+120,120,3500),13,clamp(best.t2-100,10,2500),clamp(best.t2+100,10,2500),21);
     best.rmse=Math.sqrt(best.err/ys.length);
     return best;
   }
 
-  function analyseProtocol(plan,mode,phantom=buildSyntheticPhantom()){
+  function analyseProtocol(plan,mode,phantom,version=VERSION){
+    phantom ??= buildSyntheticPhantom(version);
+    const ordered=version==='QMR1' ? null : orderedMeasurements(plan);
+    const fittingPlan=ordered ? ordered.map(row=>row.measurement) : plan;
+    const runs=ordered ? NOISE_RUNS : 1;
     const validation=validateProtocol(plan,mode),seconds=scanSeconds(plan);
-    if(!validation.ok)return{validation,seconds,images:[],rows:[],worst:Infinity,qualifies:false};
-    const images=simulateProtocol(plan,mode,phantom),field=mode;
+    if(validation.invalid || !plan.length)return{validation,seconds,images:[],rows:[],worst:Infinity,qualifies:false};
+    const simulated=simulateProtocol(fittingPlan,mode,phantom,0,version);
+    const images=simulated.slice();
+    ordered?.forEach(({index},rank)=>{images[index]=simulated[rank];});
+    if(!validation.ok)return{validation,seconds,images,rows:[],worst:Infinity,qualifies:false};
+    const imageRuns=Array.from({length:runs},(_,run)=>
+      run===0 ? simulated : simulateProtocol(fittingPlan,mode,phantom,run,version));
+    // The coarse grid is shared by every voxel and noise realization.
+    const coarseDesign=ordered && Array.from({length:55*75},(_,index)=>{
+      const t1=120+(3500-120)*Math.floor(index/75)/54;
+      const t2=10+(2500-10)*(index%75)/74;
+      return fittingPlan.map(m=>sequenceSignal(m,t1,t2,1));
+    });
     const rows=phantom.groups.map(indices=>{
-      const voxelFits=indices.map(index=>fitJoint(plan,images.map(image=>image[index]))[field]);
+      const voxelFits=imageRuns.flatMap(images=>indices.map(index=>
+        fitJoint(fittingPlan,images.map(image=>image[index]),coarseDesign)[mode]));
       const mean=voxelFits.reduce((sum,value)=>sum+value,0)/voxelFits.length;
       const sd=Math.sqrt(voxelFits.reduce((sum,value)=>sum+(value-mean)**2,0)/(voxelFits.length-1));
       const cv=sd/mean*100;
-      const truth=indices.reduce((sum,index)=>sum+phantom[field][index],0)/indices.length;
-      const error=(mean-truth)/truth*100;
-      const meanSignals=images.map(image=>indices.reduce((sum,index)=>sum+image[index],0)/indices.length);
-      const meanFit=fitJoint(plan,meanSignals),signalMean=meanSignals.reduce((a,b)=>a+b,0)/meanSignals.length;
-      return{mean,cv,truth,error,nrmse:meanFit.rmse/(signalMean||1)*100,voxelFits};
+      const truth=indices.reduce((sum,index)=>sum+phantom[mode][index],0)/indices.length;
+      return{mean,cv,truth,voxelFits};
     });
     const worst=Math.max(...rows.map(row=>row.cv));
     return{validation,seconds,images,rows,worst,qualifies:worst<PRECISION_LIMIT};
@@ -159,8 +175,13 @@
     return{sequence:m.sequence==='ir'?'ir':'se',ti:m.sequence==='ir'?+m.ti:0,tr:+m.tr,te:+m.te};
   }
 
+  function orderedMeasurements(plan){
+    return plan.map((m,index)=>({measurement:normaliseMeasurement(m),index}))
+      .sort(({measurement:a},{measurement:b})=>a.sequence.localeCompare(b.sequence)||a.ti-b.ti||a.tr-b.tr||a.te-b.te);
+  }
+
   function canonicalPlan(plan){
-    return plan.map(normaliseMeasurement).sort((a,b)=>a.sequence.localeCompare(b.sequence)||a.ti-b.ti||a.tr-b.tr||a.te-b.te);
+    return orderedMeasurements(plan).map(row=>row.measurement);
   }
 
   function compactPlan(plan){
@@ -208,19 +229,20 @@
 
   async function verifySubmissionCode(code){
     const parts=String(code||'').trim().split('.');
-    const prefixMatch=parts[0]?.match(/^QMR1-(\d+)m(\d{3})$/);
+    const prefixMatch=parts[0]?.match(/^(QMR[123])-(\d+)m(\d{3})$/);
     if(parts.length!==3||!prefixMatch)throw new Error('This is not a supported qMRI submission code.');
-    const submittedMinutes=+`${prefixMatch[1]}.${prefixMatch[2]}`,expected=await digestTag(`${parts[0]}.${parts[1]}`);
+    const [,version,minutes,thousandths]=prefixMatch;
+    const submittedMinutes=+`${minutes}.${thousandths}`,expected=await digestTag(`${parts[0]}.${parts[1]}`);
     if(expected!==parts[2].toLowerCase())throw new Error('The code checksum is invalid. It may be incomplete or altered.');
     let payload;
     try{payload=JSON.parse(decodeBase64Url(parts[1]));}catch{throw new Error('The submission data could not be decoded.');}
-    if(payload.v!==VERSION||!payload.p||!payload.r)throw new Error('The submission format is incomplete.');
-    const plans={t1:expandPlan(payload.p.t1),t2:expandPlan(payload.p.t2)},phantom=buildSyntheticPhantom();
+    if(payload.v!==version||!payload.p||!payload.r)throw new Error('The submission format is incomplete.');
+    const plans={t1:expandPlan(payload.p.t1),t2:expandPlan(payload.p.t2)},phantom=buildSyntheticPhantom(version);
     for(const mode of ['t1','t2']){
       const problem=plans[mode].map(timingProblem).find(Boolean);
       if(problem)throw new Error(`${mode.toUpperCase()} protocol is invalid: ${problem}`);
     }
-    const analyses={t1:analyseProtocol(plans.t1,'t1',phantom),t2:analyseProtocol(plans.t2,'t2',phantom)};
+    const analyses={t1:analyseProtocol(plans.t1,'t1',phantom,version),t2:analyseProtocol(plans.t2,'t2',phantom,version)};
     const claimedTimes=payload.r.t||[],claimedWorst=payload.r.w||[];
     const totalSeconds=analyses.t1.seconds+analyses.t2.seconds,decimalMinutes=+(totalSeconds/60).toFixed(3),scoreMatches=Math.abs(submittedMinutes-decimalMinutes)<.0005;
     const resultMatches=payload.r.q===true&&scoreMatches&&Math.abs(claimedTimes[0]-analyses.t1.seconds)<.001&&Math.abs(claimedTimes[1]-analyses.t2.seconds)<.001&&Math.abs(claimedWorst[0]-analyses.t1.worst)<.01&&Math.abs(claimedWorst[1]-analyses.t2.worst)<.01;
@@ -228,5 +250,5 @@
     return{valid:resultMatches&&qualifies,checksumValid:true,resultMatches,scoreMatches,qualifies,payload,plans,analyses,totalSeconds,decimalMinutes,submittedMinutes};
   }
 
-  window.QMRIChallenge={VERSION,W,H,PHASE_LINES,PRECISION_LIMIT,NOISE_SD,scanSeconds,timingProblem,validateProtocol,buildSyntheticPhantom,sequenceSignal,simulateProtocol,fitJoint,analyseProtocol,canonicalPlan,createSubmissionCode,verifySubmissionCode};
+  window.QMRIChallenge={VERSION,NOISE_RUNS,W,H,PHASE_LINES,PRECISION_LIMIT,NOISE_SD,scanSeconds,timingProblem,validateProtocol,buildSyntheticPhantom,sequenceSignal,simulateProtocol,fitJoint,analyseProtocol,canonicalPlan,createSubmissionCode,verifySubmissionCode};
 })();

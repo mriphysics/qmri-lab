@@ -1,5 +1,5 @@
 (()=>{
-  const assetVersion='20261120-1';
+  const assetVersion='20261205-2';
   const expected='da08a9a8815bbdb6464c1ccd7b5ed58b01372bb8dc14a2eca64cf8eded71a8d5';
   const storageKey='qmri-lab-access-v1';
   const gate=document.querySelector('#accessGate');
