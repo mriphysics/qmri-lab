@@ -1,0 +1,38 @@
+.challenge-workspace h2 { margin:0; }
+.challenge-workspace p { line-height:1.55; }
+.challenge-workspace .intro { max-width:44rem; font-size:1.15rem; }
+.challenge-workspace section { background:white; padding:clamp(1rem,3vw,1.65rem); margin:1.3rem 0; border:1px solid #c7d4db; border-top:4px solid #b62e1e; }
+.challenge-workspace .table-wrap, .challenge-workspace #diagnostics, .challenge-workspace #results { overflow-x:auto; }
+.challenge-workspace table { width:100%; border-collapse:collapse; }
+.challenge-workspace th, .challenge-workspace td { padding:.55rem; text-align:left; border-bottom:1px solid #d7e0e4; }
+.challenge-workspace th { background:#eef2f4; }
+.challenge-workspace input, .challenge-workspace select, .challenge-workspace textarea, .challenge-workspace button { font:inherit; padding:.5rem; border:1px solid #768b97; border-radius:.2rem; }
+.challenge-workspace input[type=number] { width:6.5rem; }
+.challenge-workspace textarea { display:block; width:100%; font: .95rem/1.5 ui-monospace,monospace; margin-top:.4rem; }
+.challenge-workspace label { font-weight:bold; }
+.challenge-workspace button { background:#eef2f4; color:#102b46; cursor:pointer; }
+.challenge-workspace button:disabled { opacity:.56; cursor:default; }
+.challenge-workspace #score, .challenge-workspace #validate { background:#ad2c20; color:white; border-color:#ad2c20; }
+.challenge-workspace .actions { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; margin-top:.8rem; }
+.challenge-workspace .hint { color:#465d6d; }
+.challenge-workspace details { background:#eef2f4; padding:.8rem; margin:1rem 0; }
+.challenge-workspace summary { cursor:pointer; font-weight:bold; }
+.challenge-workspace .pass { color:#086b61; font-weight:bold; }
+.challenge-workspace .fail { color:#a62920; font-weight:bold; }
+.challenge-workspace canvas { display:block; width:100%; max-width:42rem; margin:.6rem 0; }
+.challenge-workspace .equations { display:grid; gap:.5rem; }
+.challenge-workspace .equations textarea { width:100%; font-family:ui-monospace,monospace; }
+.challenge-workspace pre { overflow:auto; padding:.65rem; background:white; }
+.challenge-workspace .equations label:not(:first-child) { margin-top:.5rem; }
+.challenge-workspace .exercise { border-left:3px solid #b62e1e; background:#f3f6f7; padding:.8rem 1rem; margin:1rem 0; }
+.challenge-workspace .exercise p { margin:.25rem 0 0; }
+.challenge-workspace .acquisition-view { display:flex; align-items:flex-start; flex-wrap:wrap; gap:1rem; }
+.challenge-workspace #scan-image { width:min(100%,256px); aspect-ratio:1; cursor:crosshair; image-rendering:pixelated; }
+.challenge-workspace #measured { flex:1 1 14rem; }
+.challenge-workspace .scan-handle { cursor:grab; white-space:nowrap; }
+.challenge-workspace .scan-handle:active { cursor:grabbing; }
+.challenge-workspace .fitted-maps { display:flex; flex-wrap:wrap; gap:1.5rem; }
+.challenge-workspace .fitted-maps figure { width:min(100%,260px); margin:0; }
+.challenge-workspace .fitted-maps figcaption { font-weight:700; }
+.challenge-workspace .fitted-maps canvas { image-rendering:pixelated; background:#f1f5f7; }
+.challenge-workspace .map-legend { display:flex; justify-content:space-between; padding-top:.65rem; background:linear-gradient(90deg,#0f2a59,#f9dd9c) top / 100% .4rem no-repeat; }

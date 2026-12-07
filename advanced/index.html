@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Level 7 qMRI Lab</title>
+  <link rel="stylesheet" href="../styles.css?v=20261205-3">
+  <link rel="stylesheet" href="../kings.css?v=20261205-3">
+  <link rel="stylesheet" href="advanced.css?v=14">
+  <script type="module" src="advanced.js?v=17"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#welcome" data-step-link="welcome">
+      <span class="brand-rule" aria-hidden="true"></span>
+      <span class="brand-copy"><span class="institution">King’s College London, School of Biomedical Engineering and Imaging Sciences</span><strong>Level 7 qMRI Lab</strong></span>
+    </a>
+    <div class="header-progress" aria-label="Lab progress"><span id="progressText">0 of 5 sections explored</span><span class="progress-track"><span id="progressBar"></span></span></div>
+  </header>
+  <div class="app-shell">
+    <nav class="step-nav" aria-label="Lab sections">
+      <button type="button" data-step="welcome" class="active">Start</button>
+      <button type="button" data-step="t1">T1 recovery</button>
+      <button type="button" data-step="t2">T2 decay</button>
+      <button type="button" data-step="maps">Maps</button>
+      <button type="button" data-step="challenge">Challenge</button>
+    </nav>
+    <main id="main">
+      <section id="challenge" class="step" data-step-panel="challenge">
+        <div class="challenge-workspace">
+          <h1>Level 7 qMRI challenge</h1>
+          <p class="intro">Design the shortest scan that estimates both T1 and T2. Choose the acquisitions, specify the forward model and test what your scan can estimate.</p>
+          <section aria-labelledby="protocol-title">
+            <h2 id="protocol-title">Design the acquisition</h2>
+            <p>NSA is the number of signal averages. The simulator acquires each repeat with independent noise and averages the images into one measurement per row. Each row costs 64 × TR × NSA and contributes one entry to the fit vector.</p>
+            <div class="table-wrap"><table><thead><tr><th scope="col">Scan</th><th scope="col">Sequence</th><th scope="col">TI (ms)</th><th scope="col">TR (ms)</th><th scope="col">TE (ms)</th><th scope="col">NSA</th><th scope="col">Actions</th></tr></thead><tbody id="scans"></tbody></table></div>
+            <div class="actions"><button id="add">Add scan</button><output id="time">0.00 s</output></div>
+            <p class="hint">Up to 12 scan rows, with 1–64 averages per row. TE 5–500 ms, TE ≤ TR ≤ 10,000 ms, and for IR, 0 ≤ TI ≤ TR − TE.</p>
+            <p class="hint">Drag scan numbers to reorder, or focus a scan number and use the up and down arrow keys. Enter model vectors in the new scan order.</p>
+            <button id="acquire" type="button">Generate scan data and images</button>
+            <p id="acquisition-status" role="status">Add scans to generate the weighted images.</p>
+            <div id="acquisition" hidden>
+              <div class="actions">
+                <label for="image-scan">Weighted image</label><select id="image-scan"></select>
+                <label for="image-component">Image display</label><select id="image-component"><option value="magnitude">Magnitude</option><option value="real">Real</option><option value="imag">Imaginary</option></select>
+                <label for="sample">Sample voxel</label><select id="sample"></select>
+                <button id="inspect" type="button">Inspect one voxel</button>
+              </div>
+              <p>Click the image to choose a voxel, or choose a sample voxel from the list. All images use the same brightness scale.</p>
+              <div class="acquisition-view">
+                <canvas id="scan-image" width="256" height="256" role="img" aria-label="Simulated weighted MRI image"></canvas>
+                <div id="measured"></div>
+              </div>
+            </div>
+          </section>
+          <section aria-labelledby="fit-title">
+            <h2 id="fit-title">Specify the forward model</h2>
+            <p>Predict one signal per scan, in table order. Each sample has an unknown phase shared by its scans. NSA averages the complex signals before taking magnitude.</p>
+            <details>
+              <summary>Worksheet syntax</summary>
+              <p>Write one vector per line using Python list notation, with one number per scan. Supply only the vectors your model needs. Timings are in ms.</p>
+              <p>Declare up to five fitted constants, one per line. For a T2-only fit, use <code>A0 0.1 1</code> and <code>T2 0 200</code> on separate lines. The model estimates the relaxation times you declare. You can still use aliases such as <code>A1 T2 0 200</code>. The optimiser tests positive relaxation times even when the lower bound is zero.</p>
+              <p>Use NumPy-style elementwise arithmetic with <code>*</code>, <code>**</code>, <code>exp()</code> and <code>abs()</code>. A 1/0 vector can select branches in <code>where(mask, model1, model2)</code>. Use <code>complex(A2,A3)</code> to combine two real fitted constants. Use <code>real()</code>, <code>imag()</code> and <code>abs()</code> to select components. Powers apply to real quantities.</p>
+            </details>
+            <div class="equations">
+              <label for="vectors">Known vectors</label>
+              <textarea id="vectors" rows="5" spellcheck="false" placeholder="TR = [100, 200, 300]"></textarea>
+              <label for="constants">Fitted constants and bounds</label>
+              <textarea id="constants" rows="4" spellcheck="false" placeholder="A0 T1 200 3000"></textarea>
+              <label for="prediction">Predicted signal vector</label>
+              <textarea id="prediction" rows="3" spellcheck="false" placeholder="S = ..."></textarea>
+            </div>
+            <details>
+              <summary>Fitting options</summary>
+              <div class="actions">
+                <label for="component">Fit data</label>
+                <select id="component"><option value="magnitude">Magnitude</option><option value="real">Real</option><option value="imag">Imaginary</option><option value="complex">Complex (real and imaginary)</option><option value="mixed">Mixed: complex IR, magnitude spin echo</option></select>
+                <label for="loss">Loss</label>
+                <select id="loss"><option value="mse">Mean squared error (MSE)</option><option value="mae">Mean absolute error (MAE)</option></select>
+                <label for="minimiser">Minimiser</label>
+                <select id="minimiser"><option value="simplex">Nelder–Mead simplex</option><option value="coordinate">Coordinate search</option></select>
+              </div>
+              <p>MSE gives more weight to large residuals than MAE. Both searches start from a coarse grid. Simplex adjusts a set of candidates together. Coordinate search varies one constant at a time.</p>
+              <p>Fit the selected voxel to see R². The selected component is applied to both data and predictions. A signed real fit preserves the IR crossing and estimates a projected amplitude. A complex fit uses both quadratures and can estimate both amplitude components. Mixed mode compares complex values on IR rows and magnitudes on spin-echo rows. Each complex row supplies two real observations, though that alone does not guarantee a unique fit.</p>
+            </details>
+            <details>
+              <summary>Starter example: two measurements per parameter</summary>
+              <p>Select <strong>Magnitude</strong> fitting. Enter these four scans in order, each with NSA = 1. All timings are in ms.</p>
+              <div class="table-wrap"><table>
+                <thead><tr><th scope="col">Scan</th><th scope="col">Sequence</th><th scope="col">TI</th><th scope="col">TR</th><th scope="col">TE</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">1</th><td>Spin echo</td><td>—</td><td>2000</td><td>15</td></tr>
+                  <tr><th scope="row">2</th><td>Spin echo</td><td>—</td><td>2000</td><td>150</td></tr>
+                  <tr><th scope="row">3</th><td>Inversion recovery</td><td>500</td><td>10000</td><td>10</td></tr>
+                  <tr><th scope="row">4</th><td>Inversion recovery</td><td>1500</td><td>10000</td><td>10</td></tr>
+                </tbody>
+              </table></div>
+              <p>Known vectors</p>
+              <pre>TE = [15, 150, 10, 10]
+      TI = [0, 0, 500, 1500]
+      IR = [0, 0, 1, 1]</pre>
+              <p>Fitted constants and bounds</p>
+              <pre>A0 0.1 1.0
+      A1 0.1 1.0
+      T2 0 200
+      T1 0 2000</pre>
+              <p>Predicted signal vector</p>
+              <pre>S = where(IR, A0 * abs(1 - 2*exp(-TI/T1)), A1 * abs(exp(-TE/T2)))</pre>
+              <p>The fixed-TR spin echoes absorb the recovery factor into A1. The IR branch assumes nearly complete recovery at long TR and absorbs the fixed-TE decay into A0. TR still controls the simulated acquisitions and scan time.</p>
+              <p>Run the noiseless check and compare the parameter errors with the residuals. Can two magnitude IR points give nearly identical signals for different T1 values? Try adding a TI, then compare with a signed real fit.</p>
+            </details>
+            <aside class="exercise">
+              <strong>Can your scan identify both parameters?</strong>
+              <p>Try spin echoes at the same TR with different TEs. Generate the images, select a voxel and fit it below. Which estimate could change while the predictions stay nearly the same? Predict what will happen when you change the TR of one scan, then test it.</p>
+            </aside>
+            <div class="actions">
+              <button id="fit-voxel">Fit selected voxel</button>
+              <button id="validate">Check on noiseless data</button>
+              <button id="stop" disabled>Stop calculation</button>
+            </div>
+            <p id="reference" class="hint">Check your model on three noiseless test voxels acquired with your scan list. This gives feedback before scoring on the noisy phantom.</p>
+            <p id="fit-status" role="status" aria-live="polite"></p>
+            <div id="diagnostics"></div>
+          </section>
+          <section aria-labelledby="score-title">
+            <h2 id="score-title">Score the protocol</h2>
+            <p>A single-parameter model reports results for that parameter. For a qualifying challenge time, both T1 and T2 must meet both criteria in every sample. Pooled CV must be below 10% and absolute relative mean error must be at most 10%. The simulator fits 48 voxels per sample across eight noise realizations.</p>
+            <button id="score">Score acquisition and fit</button>
+            <p id="status" role="status" aria-live="polite"></p>
+            <div id="results"></div>
+          </section>
+        <div class="section-actions"><button class="secondary" data-next="maps">Back to maps</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="lesson-status" class="status" role="status">Loading lab activities…</div>
+  <script defer src="lessons.js?v=2"></script>
+</body>
+</html>

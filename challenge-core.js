@@ -253,5 +253,5 @@
     return{valid:resultMatches&&qualifies,checksumValid:true,resultMatches,scoreMatches,qualifies,payload,plans,analyses,totalSeconds,decimalMinutes,submittedMinutes};
   }
 
-  window.QMRIChallenge={VERSION,NOISE_RUNS,W,H,PHASE_LINES,PRECISION_LIMIT,NOISE_SD,scanSeconds,timingProblem,validateProtocol,buildSyntheticPhantom,sequenceSignal,simulateProtocol,fitJoint,analyseProtocol,canonicalPlan,createSubmissionCode,verifySubmissionCode};
+  globalThis.QMRIChallenge={VERSION,NOISE_RUNS,W,H,PHASE_LINES,PRECISION_LIMIT,NOISE_SD,scanSeconds,timingProblem,validateProtocol,buildSyntheticPhantom,sequenceSignal,simulateProtocol,fitJoint,analyseProtocol,canonicalPlan,createSubmissionCode,verifySubmissionCode};
 })();
